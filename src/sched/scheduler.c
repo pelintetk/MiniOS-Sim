@@ -139,6 +139,39 @@ static int pick_next_sjf(ReadyQueue *queue, PCB processes[]) {
     return selected;
 }
 
+static int peek_shortest_remaining(const ReadyQueue *queue,
+                                   const PCB processes[]) {
+    if (queue->size == 0) {
+        return -1;
+    }
+
+    int best = queue->items[queue->front];
+
+    for (int i = 1; i < queue->size; i++) {
+        int pos = (queue->front + i) % MAX_PROCESSES;
+        int current = queue->items[pos];
+
+        if (processes[current].remaining_time <
+                processes[best].remaining_time ||
+            (processes[current].remaining_time ==
+                processes[best].remaining_time &&
+            processes[current].ready_entry_time <
+                processes[best].ready_entry_time) ||
+            (processes[current].remaining_time ==
+                processes[best].remaining_time &&
+            processes[current].ready_entry_time ==
+                processes[best].ready_entry_time &&
+            strcmp(processes[current].pid,
+                    processes[best].pid) < 0)) {
+
+            best = current;
+        }
+
+    }
+
+    return best;
+}
+
 // =======================
 // GANTT CHART
 // =======================
@@ -243,7 +276,7 @@ int run_scheduler(PCB processes[], int count,
                   const SchedulerConfig *config) {
     if (count <= 0 || count > MAX_PROCESSES ||
         config == NULL ||
-        (config->policy != POLICY_FCFS && config->policy != POLICY_SJF)) {
+        (config->policy != POLICY_FCFS && config->policy != POLICY_SJF && config->policy != POLICY_SRTF)) {
         return 1;
     }
 
@@ -294,14 +327,38 @@ int run_scheduler(PCB processes[], int count,
                 }
             }
         }
+        
+        // SRTF: Preempt if a READY process has less remaining time
+        if (config->policy == POLICY_SRTF && running != -1) {
+            int shortest = peek_shortest_remaining(&queue, processes);
+
+            if (shortest != -1 &&
+                processes[shortest].remaining_time <
+                processes[running].remaining_time) {
+
+                PCB *p = &processes[running];
+
+                change_state(p, READY, clock, config->trace_enabled);
+                p->ready_entry_time = clock;
+
+                if (queue_push(&queue, running) != 0) {
+                    fprintf(stderr, "Error: ready queue is full\n");
+                    return 1;
+                }
+
+                running = -1;
+            }
+        }
 
         // 2. Dispatch if CPU is free
         if (running == -1 && queue.size > 0) {
-            if (config->policy == POLICY_SJF) {
-                running = pick_next_sjf(&queue, processes);
-            } else {
-                running = pick_next_fcfs(&queue);
-            }
+        if (config->policy == POLICY_SJF ||
+            config->policy == POLICY_SRTF) {
+            running = pick_next_sjf(&queue, processes);
+        } else {
+            running = pick_next_fcfs(&queue);
+        }
+
 
             PCB *p = &processes[running];
 

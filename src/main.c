@@ -35,6 +35,8 @@ int main(int argc, char *argv[]) {
         selected_policy = POLICY_FCFS;
     } else if (strcmp(argv[3], "sjf") == 0) {
         selected_policy = POLICY_SJF;
+    } else if (strcmp(argv[3], "srtf") == 0) {
+        selected_policy = POLICY_SRTF;
     } else {
         fprintf(stderr, "Error: unsupported algorithm\n");
         return 1;

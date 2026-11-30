@@ -1,4 +1,3 @@
-
 #include <stdio.h>
 #include <string.h>
 #include "scheduler.h"
@@ -172,6 +171,90 @@ static int peek_shortest_remaining(const ReadyQueue *queue,
     return best;
 }
 
+static void apply_aging(PCB processes[], int count,
+                        int clock, int aging_interval) {
+    if (aging_interval <= 0) {
+        return;
+    }
+
+    for (int i = 0; i < count; i++) {
+        PCB *p = &processes[i];
+
+        if (p->state != READY) {
+            continue;
+        }
+
+        int waited = clock - p->ready_entry_time;
+        int improvement = waited / aging_interval;
+
+        p->current_priority = p->priority - improvement;
+
+        if (p->current_priority < 0) {
+            p->current_priority = 0;
+        }
+    }
+}
+
+static int peek_highest_priority(const ReadyQueue *queue,
+                                 const PCB processes[]) {
+    if (queue->size == 0) {
+        return -1;
+    }
+
+    int best = queue->items[queue->front];
+
+    for (int i = 1; i < queue->size; i++) {
+        int pos = (queue->front + i) % MAX_PROCESSES;
+        int current = queue->items[pos];
+
+        if (processes[current].current_priority <
+                processes[best].current_priority ||
+            (processes[current].current_priority ==
+                 processes[best].current_priority &&
+             processes[current].ready_entry_time <
+                 processes[best].ready_entry_time) ||
+            (processes[current].current_priority ==
+                 processes[best].current_priority &&
+             processes[current].ready_entry_time ==
+                 processes[best].ready_entry_time &&
+             strcmp(processes[current].pid,
+                    processes[best].pid) < 0)) {
+            best = current;
+        }
+    }
+
+    return best;
+}
+
+static int remove_ready_process(ReadyQueue *queue, int selected) {
+    int position = -1;
+
+    for (int i = 0; i < queue->size; i++) {
+        int pos = (queue->front + i) % MAX_PROCESSES;
+
+        if (queue->items[pos] == selected) {
+            position = i;
+            break;
+        }
+    }
+
+    if (position == -1) {
+        return -1;
+    }
+
+    for (int i = position; i < queue->size - 1; i++) {
+        int from = (queue->front + i + 1) % MAX_PROCESSES;
+        int to = (queue->front + i) % MAX_PROCESSES;
+
+        queue->items[to] = queue->items[from];
+    }
+
+    queue->rear = (queue->rear - 1 + MAX_PROCESSES) % MAX_PROCESSES;
+    queue->size--;
+
+    return selected;
+}
+
 // =======================
 // GANTT CHART
 // =======================
@@ -276,7 +359,10 @@ int run_scheduler(PCB processes[], int count,
                   const SchedulerConfig *config) {
     if (count <= 0 || count > MAX_PROCESSES ||
         config == NULL ||
-        (config->policy != POLICY_FCFS && config->policy != POLICY_SJF && config->policy != POLICY_SRTF)) {
+        (config->policy != POLICY_FCFS && 
+            config->policy != POLICY_SJF && 
+            config->policy != POLICY_SRTF &&
+            config->policy != POLICY_PRIORITY)) {
         return 1;
     }
 
@@ -289,6 +375,9 @@ int run_scheduler(PCB processes[], int count,
 
     GanttSegment segments[MAX_SEGMENTS];
     int segment_count = 0;
+    for (int i = 0; i < count; i++) {
+        processes[i].current_priority = processes[i].priority;
+    }
 
     while (completed < count) {
 
@@ -327,7 +416,11 @@ int run_scheduler(PCB processes[], int count,
                 }
             }
         }
-        
+        if (config->policy == POLICY_PRIORITY) {
+            apply_aging(processes, count, clock,
+                    config->aging_interval);
+        }
+
         // SRTF: Preempt if a READY process has less remaining time
         if (config->policy == POLICY_SRTF && running != -1) {
             int shortest = peek_shortest_remaining(&queue, processes);
@@ -350,15 +443,48 @@ int run_scheduler(PCB processes[], int count,
             }
         }
 
-        // 2. Dispatch if CPU is free
-        if (running == -1 && queue.size > 0) {
-        if (config->policy == POLICY_SJF ||
-            config->policy == POLICY_SRTF) {
-            running = pick_next_sjf(&queue, processes);
-        } else {
-            running = pick_next_fcfs(&queue);
+        // PRIORITY: Preempt when a higher-priority process is READY
+        if (config->policy == POLICY_PRIORITY && running != -1) {
+            int highest = peek_highest_priority(&queue, processes);
+
+            if (highest != -1 &&
+                processes[highest].current_priority <
+                processes[running].current_priority) {
+
+                PCB *p = &processes[running];
+
+                change_state(p, READY, clock, config->trace_enabled);
+                p->ready_entry_time = clock;
+
+                if (queue_push(&queue, running) != 0) {
+                    fprintf(stderr, "Error: ready queue is full\n");
+                    return 1;
+                }
+
+                running = -1;
+            }
         }
 
+        
+        // 2. Dispatch if CPU is free
+        if (running == -1 && queue.size > 0) {
+
+            if (config->policy == POLICY_PRIORITY) {
+                int highest = peek_highest_priority(&queue, processes);
+                running = remove_ready_process(&queue, highest);
+
+            } else if (config->policy == POLICY_SJF ||
+                       config->policy == POLICY_SRTF) {
+                running = pick_next_sjf(&queue, processes);
+
+            } else {
+                running = pick_next_fcfs(&queue);
+            }
+
+            if (running == -1) {
+                fprintf(stderr, "Error: failed to select process\n");
+                return 1;
+            }
 
             PCB *p = &processes[running];
 

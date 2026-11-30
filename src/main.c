@@ -37,6 +37,8 @@ int main(int argc, char *argv[]) {
         selected_policy = POLICY_SJF;
     } else if (strcmp(argv[3], "srtf") == 0) {
         selected_policy = POLICY_SRTF;
+    } else if (strcmp(argv[3], "priority") == 0) {
+        selected_policy = POLICY_PRIORITY;
     } else {
         fprintf(stderr, "Error: unsupported algorithm\n");
         return 1;
@@ -46,7 +48,7 @@ int main(int argc, char *argv[]) {
         .policy = selected_policy,
         .quantum = 4,
         .context_switch_cost = 0,
-        .aging_interval = 0,
+        .aging_interval = 2,
         .trace_enabled = 1
     };
 

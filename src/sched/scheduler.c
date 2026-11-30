@@ -362,7 +362,8 @@ int run_scheduler(PCB processes[], int count,
         (config->policy != POLICY_FCFS && 
             config->policy != POLICY_SJF && 
             config->policy != POLICY_SRTF &&
-            config->policy != POLICY_PRIORITY)) {
+            config->policy != POLICY_PRIORITY &&
+            config->policy != POLICY_RR)) {
         return 1;
     }
 
@@ -372,6 +373,7 @@ int run_scheduler(PCB processes[], int count,
     int clock = 0;
     int completed = 0;
     int running = -1;
+    int quantum_used = 0;
 
     GanttSegment segments[MAX_SEGMENTS];
     int segment_count = 0;
@@ -496,6 +498,9 @@ int run_scheduler(PCB processes[], int count,
 
             change_state(p, RUNNING, clock,
                          config->trace_enabled);
+            if (config->policy == POLICY_RR) {
+                quantum_used = 0;
+            }
         }
 
         // 3. Record CPU usage and execute one tick
@@ -508,6 +513,10 @@ int run_scheduler(PCB processes[], int count,
 
         if (running != -1) {
             processes[running].remaining_time--;
+
+            if (config->policy == POLICY_RR) {
+                quantum_used++;
+            }
         }
 
         clock++;
@@ -537,6 +546,26 @@ int run_scheduler(PCB processes[], int count,
 
             running = -1;
         }
+
+        // 5. Round Robin: rotate after quantum expires
+        if (config->policy == POLICY_RR &&
+            running != -1 &&
+            quantum_used >= config->quantum) {
+
+            PCB *p = &processes[running];
+
+            change_state(p, READY, clock, config->trace_enabled);
+            p->ready_entry_time = clock;
+
+            if (queue_push(&queue, running) != 0) {
+                fprintf(stderr, "Error: ready queue is full\n");
+                return 1;
+            }
+
+            running = -1;
+            quantum_used = 0;
+        }
+
     }
 
     // Print simulation results

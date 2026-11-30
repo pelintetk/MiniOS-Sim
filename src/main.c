@@ -39,6 +39,8 @@ int main(int argc, char *argv[]) {
         selected_policy = POLICY_SRTF;
     } else if (strcmp(argv[3], "priority") == 0) {
         selected_policy = POLICY_PRIORITY;
+    } else if (strcmp(argv[3], "rr") == 0) {
+        selected_policy = POLICY_RR;
     } else {
         fprintf(stderr, "Error: unsupported algorithm\n");
         return 1;

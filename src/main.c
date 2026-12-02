@@ -17,16 +17,19 @@ int main(int argc, char *argv[]) {
         fprintf(stderr, "Error: invalid arguments\n");
         return 1;
     }
-
+    
     int trace_enabled = 0;
+    int csv_enabled = 0;
 
     if (argc == 6) {
-        if (strcmp(argv[5], "--trace") != 0) {
+        if (strcmp(argv[5], "--trace") == 0) {
+            trace_enabled = 1;
+        } else if (strcmp(argv[5], "--csv") == 0) {
+            csv_enabled = 1;
+        } else {
             fprintf(stderr, "Error: unknown option\n");
             return 1;
         }
-
-        trace_enabled = 1;
     }
 
     SchedulingPolicy selected_policy;
@@ -66,7 +69,8 @@ int main(int argc, char *argv[]) {
         .quantum = 4,
         .context_switch_cost = 0,
         .aging_interval = 2,
-        .trace_enabled = trace_enabled
+        .trace_enabled = trace_enabled,
+        .csv_enabled = csv_enabled
     };
 
     return run_scheduler(processes, count, &config);

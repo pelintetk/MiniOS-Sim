@@ -64,6 +64,7 @@ typedef struct {
     int context_switch_cost;
     int aging_interval;
     int trace_enabled;
+    int csv_enabled;
 } SchedulerConfig;
 
 typedef struct {

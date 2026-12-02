@@ -288,6 +288,33 @@ static int record_segment(GanttSegment segments[], int *segment_count,
 // SCHEDULING METRICS
 // =======================
 
+static void print_csv(const PCB processes[], int count) {
+    int ordered_indices[MAX_PROCESSES];
+
+    for (int i = 0; i < count; i++) {
+        ordered_indices[i] = i;
+    }
+
+    sort_process_indices_by_pid(ordered_indices, count, processes);
+
+    printf("pid,arrival,completion,turnaround,waiting,response\n");
+
+    for (int i = 0; i < count; i++) {
+        const PCB *p = &processes[ordered_indices[i]];
+
+        int turnaround = p->completion_time - p->arrival_time;
+        int response = p->first_start_time - p->arrival_time;
+
+        printf("%s,%d,%d,%d,%d,%d\n",
+               p->pid,
+               p->arrival_time,
+               p->completion_time,
+               turnaround,
+               p->waiting_time,
+               response);
+    }
+}
+
 static void print_metrics(const PCB processes[], int count, int total_time,
                           const GanttSegment segments[], int segment_count) {
     double total_turnaround = 0;
@@ -364,6 +391,11 @@ int run_scheduler(PCB processes[], int count,
             config->policy != POLICY_SRTF &&
             config->policy != POLICY_PRIORITY &&
             config->policy != POLICY_RR)) {
+        return 1;
+    }
+    
+    if (config->csv_enabled && config->trace_enabled) {
+        fprintf(stderr, "Error: CSV and trace cannot be used together\n");
         return 1;
     }
 
@@ -566,6 +598,10 @@ int run_scheduler(PCB processes[], int count,
             quantum_used = 0;
         }
 
+    }
+    if (config->csv_enabled) {
+        print_csv(processes, count);
+        return 0;
     }
 
     // Print simulation results

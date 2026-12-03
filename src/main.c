@@ -3,14 +3,84 @@
 #include <string.h>
 #include "sched/parser.h"
 #include "sched/scheduler.h"
+#include <stdlib.h>
+
+static int run_comparison(const char *workload_path) {
+    const SchedulingPolicy policies[] = {
+        POLICY_FCFS,
+        POLICY_SJF,
+        POLICY_SRTF,
+        POLICY_PRIORITY,
+        POLICY_RR
+    };
+
+    const char *names[] = {
+        "FCFS", "SJF", "SRTF", "PRIORITY", "RR"
+    };
+
+    printf("%-10s %-12s %-12s %-12s %-10s %-10s\n",
+           "Algorithm", "Avg.TAT", "Avg.Wait",
+           "Avg.Resp", "CPU(%)", "Switches");
+
+    for (int i = 0; i < 5; i++) {
+        PCB processes[MAX_PROCESSES] = {0};
+
+        int count = load_workload(
+            workload_path, processes, MAX_PROCESSES
+        );
+
+        if (count <= 0) {
+            if (count == 0) {
+                fprintf(stderr, "Error: empty workload\n");
+            }
+            return 1;
+        }
+
+        SchedulerConfig config = {
+            .policy = policies[i],
+            .quantum = 4,
+            .context_switch_cost = 0,
+            .aging_interval = 2,
+            .trace_enabled = 0,
+            .csv_enabled = 0,
+            .compare_enabled = 1
+        };
+
+        SchedulerResult result = {0};
+
+        if (run_scheduler(processes, count, &config, &result) != 0) {
+            fprintf(stderr, "Error: comparison failed for %s\n",
+                    names[i]);
+            return 1;
+        }
+
+        printf("%-10s %-12.2f %-12.2f %-12.2f %-10.2f %-10d\n",
+               names[i],
+               result.avg_turnaround,
+               result.avg_waiting,
+               result.avg_response,
+               result.cpu_utilization,
+               result.context_switches);
+    }
+
+    return 0;
+}
 
 int main(int argc, char *argv[]) {
+
+        if (argc == 4 &&
+        strcmp(argv[1], "sched") == 0 &&
+        strcmp(argv[2], "--compare") == 0) {
+
+        return run_comparison(argv[3]);
+    }
 
     // Expected:
     // ./minios sched -a fcfs workload.txt
     // ./minios sched -a fcfs workload.txt --trace
 
-    if ((argc != 5 && argc != 6) ||
+    
+    if (argc < 5 ||
         strcmp(argv[1], "sched") != 0 ||
         strcmp(argv[2], "-a") != 0) {
 
@@ -20,17 +90,59 @@ int main(int argc, char *argv[]) {
     
     int trace_enabled = 0;
     int csv_enabled = 0;
+    int quantum = 4;
+    int context_switch_cost = 0;
 
-    if (argc == 6) {
-        if (strcmp(argv[5], "--trace") == 0) {
+    for (int i = 5; i < argc; i++) {
+        if (strcmp(argv[i], "--trace") == 0) {
             trace_enabled = 1;
-        } else if (strcmp(argv[5], "--csv") == 0) {
+
+        } else if (strcmp(argv[i], "--csv") == 0) {
             csv_enabled = 1;
-        } else {
-            fprintf(stderr, "Error: unknown option\n");
-            return 1;
-        }
+
+        } else if (strcmp(argv[i], "-q") == 0) {
+            if (i + 1 >= argc) {
+                fprintf(stderr, "Error: missing quantum value\n");
+                return 1;
+            }
+
+            char *endptr;
+            long value = strtol(argv[++i], &endptr, 10);
+
+            if (*endptr != '\0' || value <= 0 || value > 10000) {
+                fprintf(stderr, "Error: invalid quantum value\n");
+                return 1;
+            }
+
+            quantum = (int)value;
+
+            } else if (strcmp(argv[i], "-c") == 0) {
+                if (i + 1 >= argc) {
+                    fprintf(stderr, "Error: missing context switch cost\n");
+                    return 1;
+                }
+
+                char *endptr;
+                long value = strtol(argv[++i], &endptr, 10);
+
+                if (*endptr != '\0' || value < 0 || value > 10000) {
+                    fprintf(stderr, "Error: invalid context switch cost\n");
+                    return 1;
+                }
+
+                context_switch_cost = (int)value;
+
+            } else {
+                fprintf(stderr, "Error: unknown option: %s\n", argv[i]);
+                return 1;
+            }
     }
+
+    if (trace_enabled && csv_enabled) {
+        fprintf(stderr, "Error: CSV and trace cannot be used together\n");
+        return 1;
+    }
+
 
     SchedulingPolicy selected_policy;
 
@@ -66,12 +178,15 @@ int main(int argc, char *argv[]) {
 
     SchedulerConfig config = {
         .policy = selected_policy,
-        .quantum = 4,
-        .context_switch_cost = 0,
+        .quantum = quantum,
+        .context_switch_cost = context_switch_cost,
         .aging_interval = 2,
         .trace_enabled = trace_enabled,
-        .csv_enabled = csv_enabled
+        .csv_enabled = csv_enabled,
+        .compare_enabled = 0
     };
 
-    return run_scheduler(processes, count, &config);
+    SchedulerResult result = {0};
+
+    return run_scheduler(processes, count, &config, &result);
 }

@@ -353,7 +353,7 @@ static void print_metrics(const PCB processes[], int count, int total_time,
     for (int i = 0; i < segment_count; i++) {
         const GanttSegment *s = &segments[i];
 
-        if (s->process_index == -1) {
+        if (s->process_index < 0) {
             continue;
         }
 
@@ -383,7 +383,8 @@ static void print_metrics(const PCB processes[], int count, int total_time,
 // =======================
 
 int run_scheduler(PCB processes[], int count,
-                  const SchedulerConfig *config) {
+                const SchedulerConfig *config,
+                SchedulerResult *result) {
     if (count <= 0 || count > MAX_PROCESSES ||
         config == NULL ||
         (config->policy != POLICY_FCFS && 
@@ -406,6 +407,10 @@ int run_scheduler(PCB processes[], int count,
     int completed = 0;
     int running = -1;
     int quantum_used = 0;
+    int last_cpu_process = -1;
+    int switch_ticks_remaining = 0;
+    int switch_paid = 0;
+
 
     GanttSegment segments[MAX_SEGMENTS];
     int segment_count = 0;
@@ -599,8 +604,67 @@ int run_scheduler(PCB processes[], int count,
         }
 
     }
+
+    // Store simulation results for comparison
+    if (result != NULL) {
+        double total_turnaround = 0;
+        double total_waiting = 0;
+        double total_response = 0;
+
+        int busy_ticks = 0;
+        int context_switches = 0;
+        int previous_process = -1;
+
+        for (int i = 0; i < count; i++) {
+            const PCB *p = &processes[i];
+
+            total_turnaround +=
+                p->completion_time - p->arrival_time;
+
+            total_waiting += p->waiting_time;
+
+            total_response +=
+                p->first_start_time - p->arrival_time;
+        }
+
+        for (int i = 0; i < segment_count; i++) {
+            const GanttSegment *s = &segments[i];
+
+            if (s->process_index == -1) {
+                continue;
+            }
+
+            busy_ticks += s->end - s->start;
+
+            if (previous_process != -1 &&
+                previous_process != s->process_index) {
+                context_switches++;
+            }
+
+            previous_process = s->process_index;
+        }
+
+        result->avg_turnaround = total_turnaround / count;
+        result->avg_waiting = total_waiting / count;
+        result->avg_response = total_response / count;
+
+        result->cpu_utilization =
+            clock > 0 ? 100.0 * busy_ticks / clock : 0.0;
+
+        result->throughput =
+            clock > 0 ? 100.0 * count / clock : 0.0;
+
+        result->context_switches = context_switches;
+        result->total_time = clock;
+    }
+
     if (config->csv_enabled) {
         print_csv(processes, count);
+        return 0;
+    }
+
+    // Compare mode only stores metrics; it does not print details.
+    if (config->compare_enabled) {
         return 0;
     }
 
@@ -611,13 +675,18 @@ int run_scheduler(PCB processes[], int count,
     for (int i = 0; i < segment_count; i++) {
         const GanttSegment *s = &segments[i];
 
-        if (s->process_index == -1) {
+        if (s->process_index < 0) {
             printf("| IDLE %d-%d ", s->start, s->end);
+
+        } else if (s->process_index == -2) {
+            printf("| CS %d-%d ", s->start, s->end);
+
         } else {
             printf("| %s %d-%d ",
-                   processes[s->process_index].pid,
-                   s->start, s->end);
+                processes[s->process_index].pid,
+                s->start, s->end);
         }
+
     }
 
     printf("|\n");

@@ -59,12 +59,25 @@ typedef enum {
 } SchedulingPolicy;
 
 typedef struct {
+    double avg_turnaround;
+    double avg_waiting;
+    double avg_response;
+
+    double cpu_utilization;
+    double throughput;
+
+    int context_switches;
+    int total_time;
+} SchedulerResult;
+
+typedef struct {
     SchedulingPolicy policy;
     int quantum;
     int context_switch_cost;
     int aging_interval;
     int trace_enabled;
     int csv_enabled;
+    int compare_enabled;
 } SchedulerConfig;
 
 typedef struct {
@@ -74,6 +87,7 @@ typedef struct {
 } GanttSegment;
 
 int run_scheduler(PCB processes[], int count,
-                  const SchedulerConfig *config);
+                const SchedulerConfig *config,
+                SchedulerResult *result);
 
 #endif

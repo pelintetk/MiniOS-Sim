@@ -503,8 +503,58 @@ int run_scheduler(PCB processes[], int count,
                 running = -1;
             }
         }
-
         
+        // Handle context switch cost before dispatch
+        if (running == -1 && queue.size > 0 &&
+            switch_ticks_remaining == 0 && !switch_paid) {
+
+            int next_process = -1;
+
+            if (config->policy == POLICY_PRIORITY) {
+                next_process =
+                    peek_highest_priority(&queue, processes);
+
+            } else if (config->policy == POLICY_SJF ||
+                       config->policy == POLICY_SRTF) {
+                next_process =
+                    peek_shortest_remaining(&queue, processes);
+
+            } else {
+                next_process = queue.items[queue.front];
+            }
+
+            if (last_cpu_process != -1 &&
+                next_process != last_cpu_process &&
+                config->context_switch_cost > 0) {
+
+                switch_ticks_remaining =
+                    config->context_switch_cost;
+            }
+        }
+
+        // Execute one context-switch tick
+        if (switch_ticks_remaining > 0) {
+
+            if (record_segment(
+                    segments, &segment_count,
+                    MAX_SEGMENTS, -2,
+                    clock, clock + 1) != 0) {
+
+                fprintf(stderr,
+                        "Error: too many Gantt segments\n");
+                return 1;
+            }
+
+            switch_ticks_remaining--;
+            clock++;
+
+            if (switch_ticks_remaining == 0) {
+                switch_paid = 1;
+            }
+
+            continue;
+        }
+
         // 2. Dispatch if CPU is free
         if (running == -1 && queue.size > 0) {
 
@@ -538,6 +588,7 @@ int run_scheduler(PCB processes[], int count,
             if (config->policy == POLICY_RR) {
                 quantum_used = 0;
             }
+            switch_paid = 0;
         }
 
         // 3. Record CPU usage and execute one tick
@@ -549,6 +600,7 @@ int run_scheduler(PCB processes[], int count,
         }
 
         if (running != -1) {
+            last_cpu_process = running;
             processes[running].remaining_time--;
 
             if (config->policy == POLICY_RR) {
@@ -675,18 +727,17 @@ int run_scheduler(PCB processes[], int count,
     for (int i = 0; i < segment_count; i++) {
         const GanttSegment *s = &segments[i];
 
-        if (s->process_index < 0) {
-            printf("| IDLE %d-%d ", s->start, s->end);
-
-        } else if (s->process_index == -2) {
+        if (s->process_index == -2) {
             printf("| CS %d-%d ", s->start, s->end);
+
+        } else if (s->process_index == -1) {
+            printf("| IDLE %d-%d ", s->start, s->end);
 
         } else {
             printf("| %s %d-%d ",
                 processes[s->process_index].pid,
                 s->start, s->end);
         }
-
     }
 
     printf("|\n");

@@ -16,3 +16,8 @@ $(TARGET): $(SRC)
 
 clean:
 	rm -f $(TARGET)
+
+.PHONY: test
+
+test: minios
+	bash tests/run_tests.sh

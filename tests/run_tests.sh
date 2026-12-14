@@ -58,6 +58,104 @@ check_output "Compare mode" \
     "SRTF       5.00" \
     ./minios sched --compare tests/sched-srtf.txt
 
+# Verify expected failures and their exit codes
+check_error() {
+    local name="$1"
+    local expected_message="$2"
+    local expected_code="$3"
+    shift 3
+
+    local output
+    local actual_code=0
+
+    output=$("$@" 2>&1) || actual_code=$?
+
+    if [[ "$actual_code" -eq "$expected_code" &&
+          "$output" == *"$expected_message"* ]]; then
+        echo "PASS: $name"
+        ((passed+=1))
+    else
+        echo "FAIL: $name"
+        echo "  Expected exit code: $expected_code"
+        echo "  Actual exit code: $actual_code"
+        echo "  Output: $output"
+        ((failed+=1))
+    fi
+}
+
+check_error "Invalid quantum input" \
+    "Error: invalid quantum value" \
+    1 \
+    ./minios sched -a rr tests/sched-rr.txt -q 0
+
+# Compare context switch cost 0 and 1
+check_context_switch_comparison() {
+    local output_zero
+    local output_one
+
+    output_zero=$(./minios sched -a rr tests/sched-rr.txt -q 2 -c 0)
+    output_one=$(./minios sched -a rr tests/sched-rr.txt -q 2 -c 1)
+
+    if [[ "$output_zero" == *"Simulation completed at tick 10"* &&
+          "$output_zero" == *"CPU Utilization: 100.00%"* &&
+          "$output_zero" == *"Context Switches: 4"* &&
+          "$output_one" == *"Simulation completed at tick 14"* &&
+          "$output_one" == *"CPU Utilization: 71.43%"* &&
+          "$output_one" == *"Context Switches: 4"* &&
+          "$output_one" == *"| CS 2-3 |"* ]]; then
+
+        echo "PASS: Context switch cost comparison"
+        ((passed+=1))
+    else
+        echo "FAIL: Context switch cost comparison"
+        ((failed+=1))
+    fi
+}
+
+check_context_switch_comparison
+
+# Verify CPU execution and context-switch durations separately
+check_gantt_durations() {
+    local output
+    local gantt
+    local cpu_ticks=0
+    local cs_ticks=0
+
+    output=$(./minios sched -a rr tests/sched-rr.txt -q 2 -c 1)
+    gantt=$(printf '%s\n' "$output" | grep '^Gantt:')
+
+    for segment in $(printf '%s\n' "$gantt" |
+                     grep -oE '(P[0-9]+|CS) [0-9]+-[0-9]+'); do
+        :
+    done
+
+    # Extract individual Gantt segments
+    while read -r process interval; do
+        start=${interval%-*}
+        end=${interval#*-}
+        duration=$((end - start))
+
+        if [[ "$process" == "CS" ]]; then
+            cs_ticks=$((cs_ticks + duration))
+        else
+            cpu_ticks=$((cpu_ticks + duration))
+        fi
+    done < <(printf '%s\n' "$gantt" |
+             grep -oE '(P[0-9]+|CS) [0-9]+-[0-9]+')
+
+    if [[ "$cpu_ticks" -eq 10 && "$cs_ticks" -eq 4 ]]; then
+        echo "PASS: CPU and CS durations (CPU=10, CS=4)"
+        ((passed+=1))
+    else
+        echo "FAIL: CPU and CS durations"
+        echo "  Expected: CPU=10, CS=4"
+        echo "  Actual: CPU=$cpu_ticks, CS=$cs_ticks"
+        ((failed+=1))
+    fi
+}
+
+check_gantt_durations
+
 echo
 echo "Tests passed: $passed"
 echo "Tests failed: $failed"

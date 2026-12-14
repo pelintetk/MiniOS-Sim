@@ -1,0 +1,60 @@
+RUN 1 - safe
+Mode: SAFE (mutex)
+Expected: 400000
+Actual: 400000
+Elapsed: 0.020187 seconds
+
+RUN 2 - safe
+Mode: SAFE (mutex)
+Expected: 400000
+Actual: 400000
+Elapsed: 0.017457 seconds
+
+RUN 3 - safe
+Mode: SAFE (mutex)
+Expected: 400000
+Actual: 400000
+Elapsed: 0.018648 seconds
+
+RUN 4 - safe
+Mode: SAFE (mutex)
+Expected: 400000
+Actual: 400000
+Elapsed: 0.019502 seconds
+
+RUN 5 - safe
+Mode: SAFE (mutex)
+Expected: 400000
+Actual: 400000
+Elapsed: 0.018437 seconds
+
+RUN 1 - unsafe
+Mode: UNSAFE (no mutex)
+Expected: 400000
+Actual: 100000
+Elapsed: 0.000900 seconds
+
+RUN 2 - unsafe
+Mode: UNSAFE (no mutex)
+Expected: 400000
+Actual: 140093
+Elapsed: 0.000925 seconds
+
+RUN 3 - unsafe
+Mode: UNSAFE (no mutex)
+Expected: 400000
+Actual: 163844
+Elapsed: 0.000845 seconds
+
+RUN 4 - unsafe
+Mode: UNSAFE (no mutex)
+Expected: 400000
+Actual: 198689
+Elapsed: 0.000945 seconds
+
+RUN 5 - unsafe
+Mode: UNSAFE (no mutex)
+Expected: 400000
+Actual: 126375
+Elapsed: 0.000911 seconds
+

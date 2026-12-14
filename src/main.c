@@ -4,6 +4,7 @@
 #include "sched/parser.h"
 #include "sched/scheduler.h"
 #include <stdlib.h>
+#include "sync/counter.h" 
 
 static int run_comparison(const char *workload_path) {
     const SchedulingPolicy policies[] = {
@@ -67,6 +68,41 @@ static int run_comparison(const char *workload_path) {
 }
 
 int main(int argc, char *argv[]) {
+    
+    // Module B1: Shared Counter
+    if (argc == 6 &&
+        strcmp(argv[1], "sync") == 0 &&
+        strcmp(argv[2], "counter") == 0) {
+
+        char *end_threads;
+        char *end_iterations;
+
+        long threads = strtol(argv[3], &end_threads, 10);
+        long iterations = strtol(argv[4], &end_iterations, 10);
+
+        if (*end_threads != '\0' ||
+            *end_iterations != '\0' ||
+            threads < 1 || threads > 64 ||
+            iterations < 1 || iterations > 10000000) {
+
+            fprintf(stderr, "Error: invalid counter arguments\n");
+            return 1;
+        }
+        
+        int use_mutex;
+
+        if (strcmp(argv[5], "safe") == 0) {
+            use_mutex = 1;
+        } else if (strcmp(argv[5], "unsafe") == 0) {
+            use_mutex = 0;
+        } else {
+            fprintf(stderr, "Error: unsupported counter mode\n");
+            return 1;
+        }
+
+        return run_counter((int)threads, (int)iterations, use_mutex);
+
+    }
 
         if (argc == 4 &&
         strcmp(argv[1], "sched") == 0 &&

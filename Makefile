@@ -5,7 +5,8 @@ TARGET = minios
 
 SRC = src/main.c \
       src/sched/parser.c \
-      src/sched/scheduler.c
+      src/sched/scheduler.c \
+	  src/sync/counter.c
 
 .PHONY: all clean
 

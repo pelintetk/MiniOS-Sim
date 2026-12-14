@@ -156,6 +156,26 @@ check_gantt_durations() {
 
 check_gantt_durations
 
+# Module B1: Shared Counter (safe mode)
+check_counter_safe() {
+    local output
+
+    if output=$(./minios sync counter 4 100000 safe 2>&1) &&
+       [[ "$output" == *"Mode: SAFE (mutex)"* ]] &&
+       [[ "$output" == *"Expected: 400000"* ]] &&
+       [[ "$output" == *"Actual: 400000"* ]]; then
+
+        echo "PASS: Shared counter safe mode"
+        ((passed+=1))
+    else
+        echo "FAIL: Shared counter safe mode"
+        echo "$output"
+        ((failed+=1))
+    fi
+}
+
+check_counter_safe
+
 echo
 echo "Tests passed: $passed"
 echo "Tests failed: $failed"

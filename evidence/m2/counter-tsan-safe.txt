@@ -1,4 +1,4 @@
 Mode: SAFE (mutex)
 Expected: 400000
 Actual: 400000
-Elapsed: 0.189633 seconds
+Elapsed: 0.163242 seconds

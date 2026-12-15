@@ -1,0 +1,30 @@
+/usr/bin/llvm-symbolizer-18: error: '[stack]': No such file or directory
+==================
+WARNING: ThreadSanitizer: data race (pid=1324)
+  Write of size 8 at 0x7fffffff9700 by thread T2:
+    #0 counter_worker /home/pelintetk/MiniOS-Sim/src/sync/counter.c:22:25 (minios-tsan+0xe266e) (BuildId: 4840bf8ae517c6c87abf57b1bf70dc752e85ee22)
+
+  Previous write of size 8 at 0x7fffffff9700 by thread T1:
+    #0 counter_worker /home/pelintetk/MiniOS-Sim/src/sync/counter.c:22:25 (minios-tsan+0xe266e) (BuildId: 4840bf8ae517c6c87abf57b1bf70dc752e85ee22)
+
+  Location is stack of main thread.
+
+  Location is global '??' at 0x7ffffffdd000 ([stack]+0x1c700)
+
+  Thread T2 (tid=1327, running) created by main thread at:
+    #0 pthread_create <null> (minios-tsan+0x6061f) (BuildId: 4840bf8ae517c6c87abf57b1bf70dc752e85ee22)
+    #1 run_counter /home/pelintetk/MiniOS-Sim/src/sync/counter.c:55:13 (minios-tsan+0xe246f) (BuildId: 4840bf8ae517c6c87abf57b1bf70dc752e85ee22)
+    #2 main /home/pelintetk/MiniOS-Sim/src/main.c:103:16 (minios-tsan+0xdf425) (BuildId: 4840bf8ae517c6c87abf57b1bf70dc752e85ee22)
+
+  Thread T1 (tid=1326, running) created by main thread at:
+    #0 pthread_create <null> (minios-tsan+0x6061f) (BuildId: 4840bf8ae517c6c87abf57b1bf70dc752e85ee22)
+    #1 run_counter /home/pelintetk/MiniOS-Sim/src/sync/counter.c:55:13 (minios-tsan+0xe246f) (BuildId: 4840bf8ae517c6c87abf57b1bf70dc752e85ee22)
+    #2 main /home/pelintetk/MiniOS-Sim/src/main.c:103:16 (minios-tsan+0xdf425) (BuildId: 4840bf8ae517c6c87abf57b1bf70dc752e85ee22)
+
+SUMMARY: ThreadSanitizer: data race /home/pelintetk/MiniOS-Sim/src/sync/counter.c:22:25 in counter_worker
+==================
+ThreadSanitizer: reported 1 warnings
+Mode: UNSAFE (no mutex)
+Expected: 400000
+Actual: 147184
+Elapsed: 0.125673 seconds
